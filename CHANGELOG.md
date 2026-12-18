@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.1 — 2026-12-18
+
+- Clean up temporary script environments and traces after repository tests. Pin the compatible Conric 1.0.1 release. The indexing and search APIs, storage formats and provider selection are unchanged.
+
 ## 1.0.0 — 2026-12-18
 
 - Establish a stable API and storage baseline. Use Conric 1.0.0 with the same configuration interface.

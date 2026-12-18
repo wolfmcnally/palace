@@ -1,6 +1,6 @@
 # Preparing a release
 
-This checklist governs the 1.0.0 packages; building them alone does not publish a release. Preserve the historical v0.1.0 tag and assets. The MIT license covers this package's code, not separate model weights, dependencies or operator content. Publication, tagging, stable-compatibility policy and disclosure decisions remain with the owner. No command below uploads artifacts or changes a remote.
+This checklist governs the 1.0.1 packages; building them alone does not publish a release. Preserve the historical v0.1.0 tag and assets. The MIT license covers this package's code, not separate model weights, dependencies or operator content. Publication, tagging, stable-compatibility policy and disclosure decisions remain with the owner. No command below uploads artifacts or changes a remote.
 
 ## Version sites
 
@@ -50,14 +50,14 @@ Install the hash-bound runtime dependencies, then the inspected wheel without re
 uv pip install --python "$PALACE_RELEASE_DIR/venv/bin/python" --require-hashes -r "$PALACE_RELEASE_DIR/requirements.txt"
 ```
 
-Install Conric from its published v1.0.0 tag without dependency resolution; verify the tag still resolves to the lockfile commit. Its only dependency, PyYAML, is already hash-installed above:
+Install Conric from its published v1.0.1 tag without dependency resolution; verify the tag still resolves to the lockfile commit. Its only dependency, PyYAML, is already hash-installed above:
 
 ```bash
-uv pip install --python "$PALACE_RELEASE_DIR/venv/bin/python" --no-deps "conric @ git+https://github.com/wolfmcnally/conric.git@v1.0.0"
+uv pip install --python "$PALACE_RELEASE_DIR/venv/bin/python" --no-deps "conric @ git+https://github.com/wolfmcnally/conric.git@v1.0.1"
 ```
 
 ```bash
-uv pip install --python "$PALACE_RELEASE_DIR/venv/bin/python" --no-deps "$PALACE_RELEASE_DIR/dist/palace-1.0.0-py3-none-any.whl"
+uv pip install --python "$PALACE_RELEASE_DIR/venv/bin/python" --no-deps "$PALACE_RELEASE_DIR/dist/palace-1.0.1-py3-none-any.whl"
 ```
 
 Move outside the checkout before checking import provenance:
@@ -70,7 +70,7 @@ cd "$PALACE_RELEASE_DIR"
 ./venv/bin/python -c 'import palace; print(palace.__version__, palace.__file__)'
 ```
 
-Expect version `1.0.0` and a module path inside this new environment. Inspect the installed CLI and provider registry:
+Expect version `1.0.1` and a module path inside this new environment. Inspect the installed CLI and provider registry:
 
 ```bash
 ./venv/bin/palace --help
@@ -82,7 +82,7 @@ Expect version `1.0.0` and a module path inside this new environment. Inspect th
 
 Smoke-test synchronous indexing and retrieval on synthetic data with an explicitly injected deterministic embedder and reranker, or use the checkout's documented disposable HTTPS walkthrough. Do not use a production corpus or paid inference to prove packaging. Verify a matching result, recorded embedding identity, origin-preserving multi-store retrieval, and loud refusal of an incompatible identity. Do not install or restart daemons during a package smoke.
 
-Repeat the exact-wheel installation and synthetic smoke on each claimed platform, and claim only the platforms actually run for this release. For 1.0.0 verify a local clean installation and smoke on macOS ARM64. Hosted CI on Linux x86_64 and macOS runs the same wheel smoke after push, including the opt-in vector cache parity check. Record results against the exact commit and list any additional platforms qualified independently. Releases 0.5.1 and earlier also qualified Linux ARM64. The vector cache's numbers were measured on synthetic vectors on one macOS ARM64 host. None of this establishes x86 support in general, Linux daemons, production latency or provider quality. Maintainers also run the full repository check sequence and final handoff gate against the actual delivery candidate.
+Repeat the exact-wheel installation and synthetic smoke on each claimed platform, and claim only the platforms actually run for this release. For 1.0.1 verify a local clean installation and smoke on macOS ARM64. Hosted CI on Linux x86_64 and macOS runs the same wheel smoke after push, including the opt-in vector cache parity check. Record results against the exact commit and list any additional platforms qualified independently. Releases 0.5.1 and earlier also qualified Linux ARM64. The vector cache's numbers were measured on synthetic vectors on one macOS ARM64 host. None of this establishes x86 support in general, Linux daemons, production latency or provider quality. Maintainers also run the full repository check sequence and final handoff gate against the actual delivery candidate.
 
 ## Native watcher qualification
 

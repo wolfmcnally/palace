@@ -41,8 +41,8 @@ jobs:
           uv export --frozen --no-dev --no-emit-project --no-emit-package conric --format requirements-txt --output-file "$RUNNER_TEMP/palace-requirements.txt" > /dev/null
           uv venv --managed-python --python 3.12 "$RUNNER_TEMP/palace-release-venv"
           uv pip install --python "$RUNNER_TEMP/palace-release-venv/bin/python" --require-hashes -r "$RUNNER_TEMP/palace-requirements.txt"
-          uv pip install --python "$RUNNER_TEMP/palace-release-venv/bin/python" --no-deps "conric @ git+https://github.com/wolfmcnally/conric.git@v1.0.0"
-          uv pip install --python "$RUNNER_TEMP/palace-release-venv/bin/python" --no-deps dist/palace-1.0.0-py3-none-any.whl
+          uv pip install --python "$RUNNER_TEMP/palace-release-venv/bin/python" --no-deps "conric @ git+https://github.com/wolfmcnally/conric.git@v1.0.1"
+          uv pip install --python "$RUNNER_TEMP/palace-release-venv/bin/python" --no-deps dist/palace-1.0.1-py3-none-any.whl
           cp .github/package-smoke.py "$RUNNER_TEMP/palace-package-smoke.py"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/palace-release-venv/bin/python" palace-package-smoke.py
