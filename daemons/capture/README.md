@@ -25,7 +25,7 @@ The plist deliberately does **not** set `UserName` or `GroupName` — those are 
 
 The plist is loaded into launchd via the modern `bootstrap` / `bootout` verbs, never the deprecated `load` / `unload` pair.
 
-- **Install:** `uv run palace capture install` — resolves placeholders, writes the resolved plist to `~/Library/LaunchAgents/ai.palace.capture.plist`, creates `~/palace-data.noindex/logs/` on demand, and bootstraps the agent into the `gui/<uid>` domain. Overwrites any prior copy without prompting (greenfield policy).
+- **Install:** `uv run palace capture install` — resolves placeholders, writes the resolved plist to `~/Library/LaunchAgents/ai.palace.capture.plist`, creates `~/palace-data.noindex/logs/` on demand, and bootstraps the agent into the `gui/<uid>` domain. Overwrites any prior copy without prompting.
 - **Uninstall:** `uv run palace capture uninstall` — runs `launchctl bootout gui/<uid>/ai.palace.capture` and removes the installed plist. Idempotent: a second invocation against an already-removed agent exits 0 with an informational "already removed" line. Log history at `~/palace-data.noindex/logs/palace-capture.log` is preserved across reinstall.
 - **Status:** `bash bin/palace-capture-status` — three-block report (launchctl line, last 20 log lines, `/health` response). Exits 0 always; failure modes are visible in the printed output.
 

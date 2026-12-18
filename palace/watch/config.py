@@ -25,7 +25,7 @@ Design notes:
 - **Absolute paths only on disk.** ``WatchRoot.path`` is the resolved
   absolute path. A relative or ``~``-prefixed argument is resolved at
   :meth:`with_added` time; the TOML file never carries a ``~``.
-- **Greenfield posture.** No migration paths, no v1 readers. A malformed file
+- **Validation.** A malformed file
   raises a hard error from :meth:`WatchRootsConfig.load`; the CLI translates
   that into a single-line ``error:`` line.
 """

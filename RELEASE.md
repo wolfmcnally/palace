@@ -113,7 +113,7 @@ A published release is not running on the publishing host until its supervised s
 
 ## Owner publication checklist
 
-- Ratify the version and supported scope, including whether and when the greenfield compatibility policy ends.
+- Confirm the version and supported scope against the [backward compatibility policy](policies/backward-compatibility.md).
 - Review current-source, built-artifact and reachable-history disclosure findings. Unresolved disclosure blocks public release; consumer references must be absent from current files and built artifacts; historical copies must be removed before public release under separately authorized Git-history work.
 - Inspect the exact artifacts, license, dependency/model licenses, metadata and clean-install evidence; accept their hashes as the publication inputs.
 - Judge the outstanding multi-store and private-provider walkthroughs separately from automated correctness.

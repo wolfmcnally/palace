@@ -55,7 +55,7 @@ ollama list | grep qwen3-embedding
 
 The plist is loaded into launchd via the modern `bootstrap` / `bootout` verbs, never the deprecated `load` / `unload` pair.
 
-- **Install:** `uv run palace index install` — resolves placeholders, writes the resolved plist to `~/Library/LaunchAgents/ai.palace.index.plist`, creates `~/palace-data.noindex/logs/` on demand, and bootstraps the agent into the `gui/<uid>` domain. Overwrites any prior copy without prompting (greenfield policy). The post-install hint names the Ollama prerequisite.
+- **Install:** `uv run palace index install` — resolves placeholders, writes the resolved plist to `~/Library/LaunchAgents/ai.palace.index.plist`, creates `~/palace-data.noindex/logs/` on demand, and bootstraps the agent into the `gui/<uid>` domain. Overwrites any prior copy without prompting. The post-install hint names the Ollama prerequisite.
 - **Uninstall:** `uv run palace index uninstall` — runs `launchctl bootout gui/<uid>/ai.palace.index` and removes the installed plist. Idempotent: a second invocation against an already-removed agent exits 0 with an informational "already removed" line. Log history at `~/palace-data.noindex/logs/palace-index.log` is preserved across reinstall.
 - **Status:** `bash bin/palace-index-status` — three-block report (launchctl line, last 20 log lines, `palace index status` cursor + chunks-DB report). Exits 0 always; `indexing: ACTIVE` is the health criterion, not mere process liveness.
 

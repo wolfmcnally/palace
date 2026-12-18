@@ -9,8 +9,7 @@ arrays, model defaults, personal config), so all mutations:
 - Use :mod:`tomlkit` for round-trip-preserving TOML I/O so comments, key
   ordering, and whitespace survive the mutation byte-for-byte.
 - Replace exactly the palace-owned entry, identified by a nested ``command``
-  ending in ``palace-hook-codex``. Per
-  ``policies/greenfield-until-released.md``, replace; do not migrate.
+  ending in ``palace-hook-codex``.
 - Write atomically via ``tmp + os.replace`` so a partial write never leaves
   the config file half-mutated.
 - Stamp a ``.palace.bak`` of the pre-mutation contents on every install /
@@ -270,8 +269,7 @@ def install(
 
     if not target_config.parent.is_dir():
         # Codex has never been installed on this machine. Silently skip with a
-        # single informational stderr line. Greenfield-until-released: do not
-        # create `~/.codex/` on the operator's behalf.
+        # single informational stderr line. Do not create `~/.codex/` on the operator's behalf.
         print(
             f"codex: no parent directory found at {target_config.parent}; skipping",
             file=sys.stderr,

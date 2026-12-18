@@ -172,11 +172,7 @@ print(hashlib.sha256(json.dumps(body, sort_keys=True,
 "
 ```
 
-Schema-version marker at `<store>/meta/schema-version` carries the
-literal string `chunks-v1` after bootstrap; a mismatch raises
-`error: index schema mismatch: ...` at startup. The `jsonl_cursors` and
-`index_meta` tables were added additively within `chunks-v1` (no version bump);
-no migration shims — the greenfield-until-released policy holds.
+After bootstrap, `<store>/meta/schema-version` contains `chunks-v1`. A mismatch raises `error: index schema mismatch: ...` at startup. The `jsonl_cursors` and `index_meta` tables were added within `chunks-v1`.
 
 ## Typed pipelines
 
@@ -230,11 +226,7 @@ kind:
   `id` field carries that shape; NULL otherwise.
 - `text` — always NULL.
 
-This polymorphism stays inside `chunks-v1` per
-`policies/greenfield-until-released.md`; a future incompatible
-reshaping (split into `markdown_frontmatter_json` /
-`code_metadata_json` / `jsonl_record_json`) would earn a
-`chunks-v2` rebuild.
+These shapes share the `chunks-v1` format. Any incompatible change requires a versioned transition that preserves operator data.
 
 ### Adding a tree-sitter language
 
@@ -602,15 +594,7 @@ not the *machine*:
   BM25 and `expand` do not read vectors and remain available.
 
 **Destructive rebuild of a pre-3.2 DB (operator action, not code).**
-A chunks DB written before 3.2 carries **absolute** paths and a
-single-column `files` / `jsonl_cursors` primary key; its chunk-ids were
-derived from the absolute path. The post-3.2 readers will not resolve
-those paths and the post-3.2 chunk-ids will not match, so a pre-3.2 DB
-must be **deleted and rebuilt** — there is **no migration code**, no
-`chunks-v2`, no dual-read path (per
-`policies/greenfield-until-released.md`).
-Indexes are derivable, so the rebuild is cheap and lossless. This is a
-**one-time operator action**:
+The older development format used absolute paths, single-column keys for `files` and `jsonl_cursors`, and chunk IDs derived from absolute paths. Readers since 3.2 use different paths and IDs. Only the unsupported earlier format needs this one-time rebuild. Verify that the original sources are available and preserve a backup before replacing a derived index.
 
 ```bash
 # Synchronous tool:

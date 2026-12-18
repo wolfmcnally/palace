@@ -3,8 +3,7 @@
 The committed hook script at ``bin/palace-hook-claude-code`` is the runtime
 artifact; this module is the small Python surface that registers the script's
 absolute path under ``hooks.Stop`` and ``hooks.SubagentStop`` of Claude Code's
-per-user settings file. Greenfield-until-released: a stale palace entry is
-replaced in place rather than migrated.
+per-user settings file. Reinstallation replaces a stale palace entry in place.
 
 The settings file may carry arbitrary foreign content (other hooks, tool
 permissions, personal config). All install/uninstall mutations:

@@ -8,7 +8,7 @@ These rules govern every action and come first so they are read before anything 
 
 1. **Deliver gate-proved work; the user owns judgment and the destructive Git surface.** Once a phase closes with every gate green, the orchestrator uses `./bin/deliver` to commit and fast-forward-push it — binding the live handoff candidate, staging only its explicit paths, and verifying the staged and committed path sets, with no agent credit and never `--no-verify`. Delegated roles never commit or push. Everything destructive stays the user's: tags, force-pushes, branch deletion, reset, rebase, checkout-based restoration, clean, remote creation or selection, and history repair or rewrite. A candidate mismatch, unexpected path, hook refusal, missing or ambiguous upstream, rejected push, divergence, or residual dirt **parks delivery**; never work around it. **Delivery is not acceptance.** Manual, perceptual, product, readability, custody, policy, and brief-authorship judgments — including the phase's `User Demo:` protocol — stay open for the user after delivery. Failed executable gates and open `DECIDE` items block close. Full policy: [`policies/human-in-the-loop.md`](policies/human-in-the-loop.md).
 
-2. **Greenfield until released: no backward-compatibility code.** Do not write legacy aliases, `@deprecated` markers, schema migrations to read older formats, transitional code paths, version-conditional branches, or "compat" shims of any kind. When an earlier shape turns out wrong, replace it directly and update every call site, fixture, test, sample data file, brief, plan, and doc in the same phase. This rule ends only when palace ships a stable external release and explicitly amends the policy. Full policy: [`policies/greenfield-until-released.md`](policies/greenfield-until-released.md).
+2. **Preserve backward compatibility.** Keep released interfaces, behavior and supported data working. A breaking change requires an explicit operator decision and a transition plan. See [Backward compatibility](policies/backward-compatibility.md).
 
 If the user explicitly restricts or waives one of these rules for a named scope, record the instruction verbatim in the phase's END block. Restrictions and waivers are one-shot; the next phase reverts to the default. A delivery restriction narrows delivery only — it never relaxes a gate or closes a parked criterion.
 
@@ -136,7 +136,7 @@ Every applicable policy binds.
 - [Paths](policies/repo-relative-paths.md)
 - [Isolation](policies/project-isolation.md)
 - [Simplicity](policies/simplicity-and-consolidation.md)
-- [Greenfield](policies/greenfield-until-released.md)
+- [Backward compatibility](policies/backward-compatibility.md)
 
 ## Universal repo layout
 
@@ -203,7 +203,7 @@ Rationale: [methodology](briefs/methodology.md#operating-invariants-and-vocabula
 - **Safe acceleration.** Use substantial, obvious low-risk time savings within scope, preserving correctness, coverage, determinism, the selected product review contract and both gates. No optimization tangents.
 - **Atomic toolchain.** Runtime, metadata, lockfile, setup, focused/full tests, receipts, proofs and callers move together. Use repository wrappers; bad overrides and failed probes never fall back. Keep scratch captures outside the reviewable tree or explicitly ignored.
 - **Methodology routing.** All authorized methodology work, including `teach` and `learn`, is one-shot by the primary with commit and fast-forward-push authority after required checks. No delegated planning/coding or independent review/critique. Applies across harnesses and model tiers. Read [review lanes](policies/review-lanes.md).
-- **Portable parity.** Canonical sources and thin mirrors; repo-relative committed paths; the declared flat package boundary. Greenfield replacement and delivery/human-judgment boundaries follow the hard rules.
+- **Portable parity.** Canonical sources and thin mirrors; repo-relative committed paths; the declared flat package boundary. Backward compatibility and delivery/human-judgment boundaries follow the hard rules.
 
 ### Activity log (`log/entries/`)
 

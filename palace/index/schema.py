@@ -26,8 +26,7 @@ stale until a certified ``palace index build --full`` completes.
 :func:`init_db` is idempotent — a second call against an existing DB only
 re-asserts the schema-version match.
 A mismatch raises :class:`palace.index._errors.IndexError` with a
-single-line message naming the rebuild step (no migration shims; the
-greenfield-until-released policy holds).
+single-line message naming the rebuild step.
 """
 
 from __future__ import annotations

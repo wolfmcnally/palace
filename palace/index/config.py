@@ -9,10 +9,7 @@ their own constants so a constant change has one home.
 Notes on naming:
 
 - ``SCHEMA_TAG`` is the Python identifier; the literal string written to
-  ``<store>/meta/schema-version`` is ``"chunks-v1"``. The constant is
-  *not* named with a version suffix; the literal lives in a string and
-  is exempt from the phase's greenfield grep gate per the
-  Architecture-Decision disposition in the implementation plan.
+  ``<store>/meta/schema-version`` is ``"chunks-v1"``. This marker identifies the on-disk format.
 - ``MARKDOWN_EXTENSIONS`` is restricted to ``.md`` in 2.3. The wider set
   (``.markdown`` etc.) is deferred to a future decision when the operator's
   vault is surveyed; Phase 2.3 consistently uses ``.md`` throughout.
