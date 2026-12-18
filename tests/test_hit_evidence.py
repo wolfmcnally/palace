@@ -213,6 +213,10 @@ class _Recorder(Scorer):
 def test_policy_protects_single_scoring_and_fallback(isolated: Path) -> None:
     store = _built(isolated, "single")
     seen: list[str | None] = []
+    rejected: list[tuple[Path, str | None, HitEvidenceStatus]] = []
+
+    def observe(source: Path, path: str | None, reason: HitEvidenceStatus) -> None:
+        rejected.append((source, path, reason))
 
     def allow(item: HitEvidence) -> bool:
         seen.append(item.path)
@@ -239,11 +243,13 @@ def test_policy_protects_single_scoring_and_fallback(isolated: Path) -> None:
             embedder=FakeEmbedder(),
         )
         seen.clear()
+        rejected.clear()
         result = execute_prepared_search(
             prepared,
             reranker=scorer if enabled else None,
-            candidate_policy=CandidatePolicy(allow),
+            candidate_policy=CandidatePolicy(allow, on_unverified=observe),
         )
+        assert rejected == [(store, "gamma.md", "body-hash-mismatch")]
         assert result.status == status and set(seen) == {"alpha.md", "beta.md"}
         assert result.evidence and [item.path for item in result.evidence] == ["alpha.md"]
         assert [hit.chunk_id for hit in result.hits] == [result.evidence[0].chunk_id]

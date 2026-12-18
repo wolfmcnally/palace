@@ -9,6 +9,7 @@
 - Plan, replace and remove individual text records using stable application-owned keys. Reclaim retired projections after a local batch with checked index compaction.
 - Limit prepared local search by directory before retrieval limits and check each candidate against current evidence before scoring or returning it. Single-store and combined searches keep their existing defaults. These library features require no index format migration.
 - Stop private embedding and reranking attempts when the caller cancels or reaches its deadline, including retries after a temporary failure.
+- Optionally report the store, path and reason for a candidate that failed verification. It remains excluded from scoring and results.
 
 ## 0.8.2 — 2026-11-24
 

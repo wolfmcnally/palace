@@ -134,14 +134,19 @@ class CandidatePolicy:
     Only verified candidates for which allow returns True may be scored or
     returned. The callback runs on the search thread with a snapshot open.
     An optional relative directory is excluded before the retrieval limits.
+    The optional observer receives only the store, path and reason for each
+    unverifiable candidate. Its return value cannot grant access.
     """
 
     allow: Callable[[HitEvidence], bool]
     exclude_directory: str | None = None
+    on_unverified: Callable[[Path, str | None, HitEvidenceStatus], None] | None = None
 
     def __post_init__(self) -> None:
         if not callable(self.allow):
             raise IndexError("candidate policy requires an allow callback")
+        if self.on_unverified is not None and not callable(self.on_unverified):
+            raise IndexError("candidate observer must be callable")
         if self.exclude_directory is not None:
             _validate_file_vector_path(self.exclude_directory)
             try:
@@ -150,7 +155,11 @@ class CandidatePolicy:
                 raise IndexError("excluded directory must be valid UTF-8") from error
 
     def _accepts(self, item: HitEvidence) -> bool:
-        return item.status == "verified" and self.allow(item) is True
+        if item.status != "verified":
+            if self.on_unverified is not None:
+                self.on_unverified(item.store, item.path, item.status)
+            return False
+        return self.allow(item) is True
 
 
 def _candidate_filters(
