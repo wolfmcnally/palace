@@ -111,10 +111,22 @@ A published release is not running on the publishing host until its supervised s
 3. Confirm that each installed LaunchAgent plist still equals its rendered tracked template under `daemons/`, then restart each supervised daemon in turn with `launchctl kickstart -k gui/$(id -u)/<label>`.
 4. Verify the running release, not only liveness. Check for new process start times, exactly one instance of each daemon, the version reported by the capture daemon's `/health`, and clean startup log lines. Then confirm that a real change flowed from the watched root through reindex and index. Never write to the watched root to manufacture that evidence; wait for an ordinary change.
 
+## Historical disclosures
+
+For every authorized release, scan current source, all reachable Git history and the names and contents of every unpacked artifact. Consumer references are forbidden in current work and shipped packages. An immutable activity entry still present in the checkout counts as history only for the exact occurrence covered by a recorded decision.
+
+Record the owner's decision once in the project context of `AGENTS.md` without quoting the sensitive text. Key the record to the original public revision, repository path, full blob ID and line. Reuse a decision to retain an already-public finding without asking again only when all three checks pass.
+
+1. Compare the candidate with the original published entry. Verify every field of the record, an unbroken history of unchanged content and no new copy.
+2. Confirm the entry and finding are absent from every release artifact, including both the wheel and source archive, even under another name.
+3. Confirm the audience, distribution and access are unchanged. Keep the matched decision, scan results, candidate commit and artifact hashes with the release evidence.
+
+Stop publication for any new, changed, moved, copied, packaged or uncertain finding until the owner resolves it. The decision covers only retention of the recorded occurrence in existing public Git history. It grants no authority to edit history, tag, publish, change access or expand distribution. All release checks and separate authorizations still apply.
+
 ## Owner publication checklist
 
 - Confirm the version and supported scope against the [backward compatibility policy](policies/backward-compatibility.md).
-- Review current-source, built-artifact and reachable-history disclosure findings. Unresolved disclosure blocks public release; consumer references must be absent from current files and built artifacts; historical copies must be removed before public release under separately authorized Git-history work.
+- Apply the [historical disclosure rule](#historical-disclosures) to the current source, reachable history and built artifacts. Every unresolved disclosure blocks publication.
 - Inspect the exact artifacts, license, dependency/model licenses, metadata and clean-install evidence; accept their hashes as the publication inputs.
 - Judge the outstanding multi-store and private-provider walkthroughs separately from automated correctness.
 - Select any tag, distribution channel or repository visibility change explicitly. Keep the approved commit, artifact hashes, platform/tool versions, gate receipts and disclosure disposition with the release record.
