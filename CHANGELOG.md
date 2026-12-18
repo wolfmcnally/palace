@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-18
+
+- Establish a stable API and storage baseline. Use Conric 1.0.0 with the same configuration interface.
+
 - Plan, replace and remove individual text records using stable application-owned keys. Reclaim retired projections after a local batch with checked index compaction.
 - Limit prepared local search by directory before retrieval limits and check each candidate against current evidence before scoring or returning it. Single-store and combined searches keep their existing defaults. These library features require no index format migration.
 

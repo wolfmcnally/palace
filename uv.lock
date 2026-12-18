@@ -166,8 +166,8 @@ wheels = [
 
 [[package]]
 name = "conric"
-version = "0.1.0"
-source = { git = "https://github.com/wolfmcnally/conric.git?rev=v0.1.0#ed9286297e92b8c049f70eb15a3b5556ed107ff0" }
+version = "1.0.0"
+source = { git = "https://github.com/wolfmcnally/conric.git?rev=v1.0.0#e1b66f2766863d97e3acb205cd11584c50f92acc" }
 dependencies = [
     { name = "pyyaml" },
 ]
@@ -564,7 +564,7 @@ wheels = [
 
 [[package]]
 name = "palace"
-version = "0.8.2"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "boto3" },
@@ -595,7 +595,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", specifier = ">=1.43.90" },
-    { name = "conric", git = "https://github.com/wolfmcnally/conric.git?rev=v0.1.0" },
+    { name = "conric", git = "https://github.com/wolfmcnally/conric.git?rev=v1.0.0" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.0" },
     { name = "onnxruntime", specifier = ">=1.28.0" },

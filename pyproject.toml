@@ -1,6 +1,6 @@
 [project]
 name = "palace"
-version = "0.8.2"
+version = "1.0.0"
 description = "Local-first memory and identity-bound multi-store retrieval."
 readme = "README.md"
 license = "MIT"
@@ -23,7 +23,7 @@ dependencies = [
     "onnxruntime>=1.28.0",
     "tokenizers>=0.23.1",
     "boto3>=1.43.90",
-    "conric @ git+https://github.com/wolfmcnally/conric.git@v0.1.0",
+    "conric @ git+https://github.com/wolfmcnally/conric.git@v1.0.0",
 ]
 
 [project.scripts]
