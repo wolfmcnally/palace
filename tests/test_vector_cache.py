@@ -298,6 +298,48 @@ def _probe(cache: VectorCache, store: Path, query: str, pool: int = 8) -> tuple[
         return cached, released
 
 
+def test_literal_exclusion_precedes_both_limits_with_cache_and_metadata(tmp_path: Path) -> None:
+    from palace.index import commit_plan, plan_text_source
+    from palace.prepared import CandidatePolicy
+
+    store, root = _store(
+        tmp_path,
+        "limited",
+        count=0,
+        extra={
+            "plain.md": "near3 twin! ordinary text",
+            "eligible.md": "near5 twin! ordinary text here",
+        },
+    )
+    with closing(_open(store)) as db:
+        for key in ("row_%/a", "row_%/b", "rowXY/c"):
+            direct = key.startswith("row_%/")
+            text = "twin " * 8 if direct else "twin twin twin near1"
+            plan = plan_text_source(watch_root=store / "records", path=key, text=text)
+            commit_plan(
+                conn=db,
+                plan=plan,
+                embeddings=[ShapedEmbedder()._vector_for("twin" if direct else "near1")],
+                identity=resolve_identity(store),
+                log=lambda *a, **kw: None,
+            )
+    cache = _cache()
+    policy = CandidatePolicy(lambda _: True, exclude_directory="row_%")
+    for filtered in (False, True):
+        filters = _tag(store, root, ["eligible.md"]) if filtered else []
+        prepared = _prepared(store, "twin", pool=1, limit=1, filters=filters)
+        if not filtered:
+            before = execute_prepared_search(prepared)
+            assert before.evidence and before.evidence[0].path in {"row_%/a", "row_%/b"}
+        expected = "eligible.md" if filtered else "rowXY/c"
+        disk = execute_prepared_search(prepared, candidate_policy=policy)
+        cached = execute_prepared_search(prepared, candidate_policy=policy, vector_cache=cache)
+        assert disk.evidence and [e.path for e in disk.evidence] == [expected]
+        assert disk.hits[0].bm25_rank == 1 and disk.hits[0].vec_rank == 1
+        assert cached.hits == disk.hits and cached.evidence == disk.evidence
+        assert cached.vector_cache and _served(cached.vector_cache)
+
+
 def test_cached_vector_hybrid_and_reranked_results_equal_the_released_path(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

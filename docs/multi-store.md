@@ -50,6 +50,16 @@ A damaged entry does not fail the call or change the hits; the other entries are
 - During execution a store whose leg is a published S3 Vectors index still receives its query request, and a configured reranker still runs (outside the snapshot for one store, inside the snapshots for several).
 - There is no atomicity across stores: each store's entries come from that store's own snapshot.
 
+## Checking candidates before scoring
+
+Prepare with `evidence=True` and local vectors. At execution pass `candidate_policy=CandidatePolicy(allow, exclude_directory="records")` to `palace.search.execute_prepared_search` or `palace.multistore.execute_prepared`. Import `CandidatePolicy` from `palace.prepared`. Omit the directory when searching all kinds of records. With a directory, each store excludes its literal, case-sensitive path prefix followed by a slash before keyword, vector and cached candidate limits. Reserve that prefix across all roots in the search. Metadata restrictions still apply. Preparing may already disclose a query to the configured embedding or expansion provider. A candidate policy cannot undo that. Keyword-only mode lacks the necessary evidence and remote vector backends are refused.
+
+The caller's `allow(item)` receives verified `HitEvidence` for each candidate in the bounded pool. Check its store, key, identity and exact representation against current source authority. A path alone cannot establish that a row is current. Use opaque keys safe to send to providers. Path information can contribute to default embedding and reranking text. The callback runs on the search thread with a store read snapshot and any applicable cache lease held. Keep it fast. Do not write to or re-enter the store. Evidence now costs a row and vector lookup for every candidate checked. Directory exclusion can also require a scan of the index.
+
+Only an explicit `True` permits scoring and return. Unverified and denied entries drop out without widening or refilling the pool. A callback exception aborts the search. A failing scorer can return only the eligible fallback. An empty eligible pool never calls a scorer and reports applied when reranking was requested, disabled otherwise. Eligible results retain their original rank contributions, one combined rerank if enabled and the optional distinct selection after scoring.
+
+This check binds one retrieval snapshot. When permission can change, the caller must prevent withdrawal during disclosure, cover provider retries under the same protection, and recheck results against its own source before serving them. New requests need a fresh authorization decision. Without a policy, execution retains the existing behavior.
+
 ## Production invocation
 
 Repeat `--store` to request multiple stores. Each must already contain a compatible index and have its required inference provider available.

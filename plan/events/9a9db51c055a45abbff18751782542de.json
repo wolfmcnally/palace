@@ -1,0 +1,15 @@
+{
+  "acceptance": {
+    "path": ".kickoff/runs/c886e1b7e706a34e65cbddaa4cbad2df/closure.json",
+    "sha256": "0312f075dba7051e9de60032a84847317131dccca0a2f71b09ec2205f725239c"
+  },
+  "claim": "folded:7a6b69b14e0c86e10c8cffbfa77b78c9bbe6fe1eee2bab63fe3211c16af915ed",
+  "from": "in-progress",
+  "id": "9a9db51c055a45abbff18751782542de",
+  "owner": "stable-maintainer",
+  "phase": "logical-source-lifecycle",
+  "previous": "833ac3a64ee14baaa60a4eff1306cb97",
+  "reason": "Admitted local text records, guarded search and checked reclamation after compatibility, fault and full gate verification.",
+  "state": "completed",
+  "writer": "stable-maintainer"
+}

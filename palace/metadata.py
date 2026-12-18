@@ -372,7 +372,23 @@ def matching_documents(
     return " INTERSECT ".join(clauses), tuple(params)
 
 
-def matching_chunks(filters: Sequence[MetadataFilter]) -> tuple[str, tuple[str, ...]]:
+@dataclass(frozen=True)
+class _ChunkScope:
+    filters: Sequence[MetadataFilter]
+    excluded_prefix: str
+
+
+type _ChunkFilters = Sequence[MetadataFilter] | _ChunkScope
+
+
+def matching_chunks(filters: _ChunkFilters) -> tuple[str, tuple[str, ...]]:
+    if isinstance(filters, _ChunkScope):
+        prefix = filters.excluded_prefix
+        sql = "SELECT chunk_id FROM chunks WHERE substr(path,1,length(?)) <> ?"
+        if not filters.filters:
+            return sql, (prefix, prefix)
+        matches, args = matching_chunks(filters.filters)
+        return f"{sql} AND chunk_id IN ({matches})", (prefix, prefix, *args)
     sql, parameters = matching_documents(filters)
     return (
         "SELECT c.chunk_id FROM metadata_documents d JOIN chunks c "

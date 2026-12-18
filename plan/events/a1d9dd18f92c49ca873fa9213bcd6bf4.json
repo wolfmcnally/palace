@@ -1,0 +1,10 @@
+{
+  "from": null,
+  "id": "a1d9dd18f92c49ca873fa9213bcd6bf4",
+  "owner": null,
+  "phase": "logical-source-lifecycle",
+  "previous": null,
+  "reason": "New phase; not a claim or acceptance",
+  "state": "not-started",
+  "writer": "stable-maintainer"
+}

@@ -385,6 +385,21 @@ _VECTOR_WIDTH = re.compile(r"\bembedding\s+FLOAT\[(\d+)\]", re.IGNORECASE)
 _SCHEMAS = frozenset({"main", "source"})
 
 
+QUALIFIED_SQLITE_VEC_VERSION = "v0.1.9"
+"""Layout qualified for direct vector loading and deleted-slot reclamation."""
+
+
+def _vector_layout_matches(conn: sqlite3.Connection, expected: str) -> bool:
+    version = conn.execute("SELECT vec_version()").fetchone()[0]
+    if version != expected:
+        return False
+    try:
+        info = dict(conn.execute("SELECT key, value FROM main.chunks_vec_info").fetchall())
+    except sqlite3.Error:
+        return False
+    return info.get("CREATE_VERSION") == expected
+
+
 def declared_vector_dim(conn: sqlite3.Connection, schema: str = "main") -> int | None:
     """Return the width ``chunks_vec`` was declared at in ``schema``, or ``None`` if absent."""
     if schema not in _SCHEMAS:

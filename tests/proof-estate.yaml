@@ -12,9 +12,9 @@ post_reset_counts:
   families: 271
   leaves: 290
 test_budget_delta:
-  families: 113
-  leaves: 155
-budget_approval: "Owner root rulings relayed on 2026-11-11: one synthetic consolidation-prompt proof (20:34Z), funded by a one-family, one-leaf budget used exactly once (20:38Z); the Phase 30 lane split's new proofs under a ceiling of twelve families and twenty-three leaves (21:33Z), of which exactly twelve families and twenty-two leaves are used once; and Phase 31's prepared single-store seam and returned-hit evidence proofs under a ceiling of six families and twelve leaves (21:59Z), of which exactly five families and twelve leaves are used once; and Phase 33's typed provider failure, retry, pacing and scope proofs under a ceiling of eight families and eight leaves, from the operator's 2026-11-17 order relayed by the authenticated factotum (14:46:50Z) to implement the throttling work with tests without a further owner question, of which exactly eight families and eight leaves are used once; and Phase 35's opt-in vector feed and exact in-memory vector cache proofs under a ceiling of seventeen families and nineteen leaves, from the operator's 2026-11-19 approval relayed by the authenticated factotum (18:52:25Z) to implement and release that capability after genuine tests, reviews and release qualification, of which exactly seventeen families and nineteen leaves are used once; and the Starter v1.9.0 methodology teach's arriving proofs under a ceiling of 59 families and 78 leaves, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (18:47:28Z, sentinel 08e79969c6ac81918958b010f79d8682) to complete the full Starter v1.9.0 teach with its proofs and gates, of which exactly 59 families (60 new less one retired) and 78 leaves are used once.; and the hosted-CI repair of the public handoff path guard under a ceiling of one family and one leaf, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (21:09:57Z) to repair the failed hosted checks with a focused cross-platform proof, of which exactly one family and one leaf are used once.; and the 0.7.1 tie-policy proof under a ceiling of one family and one leaf, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (23:49:06Z) to release a patch removing the SQLite fallback for tied in-memory scores with paired exact proofs, of which exactly one family and one leaf are used once.; and the beyond-limit tie proof under a ceiling of one family and one leaf, from the operator's 2026-11-21 correction relayed by the authenticated factotum (00:17:12Z) to rank tied groups beyond sqlite-vec's KNN limit without the released fallback, of which exactly one family and one leaf are used once.; and the 0.8.0 opt-in distinct-results proofs under a ceiling of 7 families and 11 leaves, from the operator's 2026-11-21 order relayed by the authenticated factotum (06:28:22Z, sentinel 7fbf7bbb93b4819180f962d519c91c8e) to implement the distinct-source enhancement with duplicate, stale-sibling, cross-store, tie, limit, underfilled, non-opt-in and provider-budget tests, of which exactly 7 families and 11 leaves are used once.; and the 0.8.2 US geographic Bedrock profile proof under a ceiling of one family and one leaf, from the operator's 2026-11-24 order relayed by the authenticated factotum (18:32:13Z, sentinel ee3819c3f690819197611ec0a10f6b68) to admit the US profile with regression tests for omitted, explicit direct, explicit US, unsupported routing, identity and the AWS request model id, of which exactly one family and one leaf are used once."
+  families: 119
+  leaves: 161
+budget_approval: "Owner root rulings relayed on 2026-11-11: one synthetic consolidation-prompt proof (20:34Z), funded by a one-family, one-leaf budget used exactly once (20:38Z); the Phase 30 lane split's new proofs under a ceiling of twelve families and twenty-three leaves (21:33Z), of which exactly twelve families and twenty-two leaves are used once; and Phase 31's prepared single-store seam and returned-hit evidence proofs under a ceiling of six families and twelve leaves (21:59Z), of which exactly five families and twelve leaves are used once; and Phase 33's typed provider failure, retry, pacing and scope proofs under a ceiling of eight families and eight leaves, from the operator's 2026-11-17 order relayed by the authenticated factotum (14:46:50Z) to implement the throttling work with tests without a further owner question, of which exactly eight families and eight leaves are used once; and Phase 35's opt-in vector feed and exact in-memory vector cache proofs under a ceiling of seventeen families and nineteen leaves, from the operator's 2026-11-19 approval relayed by the authenticated factotum (18:52:25Z) to implement and release that capability after genuine tests, reviews and release qualification, of which exactly seventeen families and nineteen leaves are used once; and the Starter v1.9.0 methodology teach's arriving proofs under a ceiling of 59 families and 78 leaves, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (18:47:28Z, sentinel 08e79969c6ac81918958b010f79d8682) to complete the full Starter v1.9.0 teach with its proofs and gates, of which exactly 59 families (60 new less one retired) and 78 leaves are used once.; and the hosted-CI repair of the public handoff path guard under a ceiling of one family and one leaf, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (21:09:57Z) to repair the failed hosted checks with a focused cross-platform proof, of which exactly one family and one leaf are used once.; and the 0.7.1 tie-policy proof under a ceiling of one family and one leaf, from the operator's 2026-11-20 instruction relayed by the authenticated factotum (23:49:06Z) to release a patch removing the SQLite fallback for tied in-memory scores with paired exact proofs, of which exactly one family and one leaf are used once.; and the beyond-limit tie proof under a ceiling of one family and one leaf, from the operator's 2026-11-21 correction relayed by the authenticated factotum (00:17:12Z) to rank tied groups beyond sqlite-vec's KNN limit without the released fallback, of which exactly one family and one leaf are used once.; and the 0.8.0 opt-in distinct-results proofs under a ceiling of 7 families and 11 leaves, from the operator's 2026-11-21 order relayed by the authenticated factotum (06:28:22Z, sentinel 7fbf7bbb93b4819180f962d519c91c8e) to implement the distinct-source enhancement with duplicate, stale-sibling, cross-store, tie, limit, underfilled, non-opt-in and provider-budget tests, of which exactly 7 families and 11 leaves are used once.; and the 0.8.2 US geographic Bedrock profile proof under a ceiling of one family and one leaf, from the operator's 2026-11-24 order relayed by the authenticated factotum (18:32:13Z, sentinel ee3819c3f690819197611ec0a10f6b68) to admit the US profile with regression tests for omitted, explicit direct, explicit US, unsupported routing, identity and the AWS request model id, of which exactly one family and one leaf are used once. The operator approved up to eight families and eight leaves for independent logical sources on 2026-12-18 at 11:16:30Z. Exactly six families and six leaves are used. No other budget changed."
 critical_risks:
   custody:
     state: applicable
@@ -8426,5 +8426,146 @@ families:
   - "Defaulting an omitted model to the direct id, dropping the US source-Region check, admitting any *.cohere.embed-v4:0 profile, collapsing the profile identity to the direct id, or a resolver that substitutes the direct model or hardcodes us-east-1: each fails the family."
   tier: changed
   duration_seconds: 0.0
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: logical-text-replacement-is-atomic-and-keyed
+  kind: pytest
+  selectors:
+  - "tests/index/test_core.py::test_logical_text_replacement_is_atomic_and_keyed"
+  source_paths:
+  - "tests/index/test_core.py"
+  covers:
+  - "tests/index/test_core.py"
+  - "palace/index/core.py"
+  - "palace/index/__init__.py"
+  - "palace/index/text.py"
+  - "palace/prepared.py"
+  contract: "A caller-keyed text projection survives partial publication failure. Identical bodies under distinct keys remain independently replaceable and deletable, with verifiable evidence across reopen."
+  risk_class: atomicity
+  oracle: "Known input bodies, distinct identifiers, a trigger abort on part two, the exact preimage and reopened evidence for every window."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "File planners cover filesystem inputs, not independent in-memory identity, malformed text or a multi-window failure on this route."
+  historical_evidence: []
+  mutation_evidence:
+  - "Collapse the stored identity of all logical text sources to one key."
+  - "Accept a relative logical root."
+  tier: changed
+  duration_seconds: 0.07
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: compaction-retries-busy-wal-and-preserves-feed-integrity
+  kind: pytest
+  selectors:
+  - "tests/index/test_core.py::test_compaction_retries_busy_wal_and_preserves_feed_integrity"
+  source_paths:
+  - "tests/index/test_core.py"
+  covers:
+  - "tests/index/test_core.py"
+  - "palace/index/core.py"
+  - "palace/index/vector_feed.py"
+  - "palace/index/schema.py"
+  contract: "An active reader blocks successful reclamation. A retry discards replaced text, old vectors and feed history, preserving survivor vectors and search. Divergence refuses before feed reset."
+  risk_class: concurrency
+  oracle: "Two WAL connections, exact surviving bytes and full-text matches, old byte markers absent in all closed database files, new empty feed epoch and deliberate feed divergence."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "Feed replay does not prove a blocked checkpoint, erased bytes after retry or that compaction preserves the divergence signal."
+  historical_evidence: []
+  mutation_evidence:
+  - "Ignore a busy truncating checkpoint."
+  - "Accept a vector table from an unqualified source."
+  - "Do not rebuild full-text entries with a WAL present."
+  tier: changed
+  duration_seconds: 0.15
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: compaction-reclaims-non-wal-without-switching-journal
+  kind: pytest
+  selectors:
+  - "tests/index/test_core.py::test_compaction_reclaims_non_wal_without_switching_journal"
+  source_paths:
+  - "tests/index/test_core.py"
+  covers:
+  - "tests/index/test_core.py"
+  - "palace/index/core.py"
+  - "palace/index/schema.py"
+  contract: "Delete and compact without WAL or secure deletion. Refuse an active transaction and keep the selected journal mode and surviving record."
+  risk_class: data-retention
+  oracle: "Byte markers in the original database, their absence after closing, journal absence, exact retained body and mode."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "A WAL test cannot demonstrate successful cleanup without a WAL or assert rollback-journal mode preservation."
+  historical_evidence: []
+  mutation_evidence:
+  - "Omit physical page reclamation after a committed rebuild."
+  - "Omit rebuilding retired full-text segments."
+  tier: changed
+  duration_seconds: 0.12
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: policy-protects-single-scoring-and-fallback
+  kind: pytest
+  selectors:
+  - "tests/test_hit_evidence.py::test_policy_protects_single_scoring_and_fallback"
+  source_paths:
+  - "tests/test_hit_evidence.py"
+  covers:
+  - "tests/test_hit_evidence.py"
+  - "palace/prepared.py"
+  - "palace/search.py"
+  contract: "Only verified, allowed candidates may be scored or served on applied, failed and disabled paths. Empty pools never score. Authorization failures propagate even if provider failures can fall back."
+  risk_class: remote-egress
+  oracle: "An unverified body, denied and allowed paths, exact callback inputs and scorer text, aligned results, and a callback raising the same exception as a failed provider."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "Returned-hit evidence alone does not check disclosure to a scorer or eligibility before failure handling."
+  historical_evidence: []
+  mutation_evidence:
+  - "Attach excluded text from the raw pool to the sole authorized scoring input."
+  tier: changed
+  duration_seconds: 0.25
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: policy-scopes-equal-ids-before-combined-scoring
+  kind: pytest
+  selectors:
+  - "tests/test_hit_evidence.py::test_policy_scopes_equal_ids_before_combined_scoring"
+  source_paths:
+  - "tests/test_hit_evidence.py"
+  covers:
+  - "tests/test_hit_evidence.py"
+  - "palace/prepared.py"
+  - "palace/multistore.py"
+  contract: "Identical identifiers under different stores have independent eligibility across combined scoring, fallback, disabled scoring and distinct results. An empty union never scores."
+  risk_class: remote-egress
+  oracle: "Cloned stores with opposite allowed paths, exact combined call contents, retained store and chunk identity and distinct pool size."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "Single-store authorization cannot detect an alias across stores or an unauthorized contribution to combined scores."
+  historical_evidence: []
+  mutation_evidence:
+  - "Accept every candidate into the combined result and scorer pool."
+  tier: changed
+  duration_seconds: 0.25
+  flake_rate: 0.0
+  replacement_lineage: []
+- id: literal-exclusion-precedes-both-limits-with-cache-and-metadata
+  kind: pytest
+  selectors:
+  - "tests/test_vector_cache.py::test_literal_exclusion_precedes_both_limits_with_cache_and_metadata"
+  source_paths:
+  - "tests/test_vector_cache.py"
+  covers:
+  - "tests/test_vector_cache.py"
+  - "palace/prepared.py"
+  - "palace/metadata.py"
+  - "palace/search.py"
+  - "palace/vector_cache.py"
+  contract: "A literal directory exclusion intersects metadata before lexical and vector limits. Cached execution matches the local disk path."
+  risk_class: public-contract
+  oracle: "A one-item pool, closer matches under the reserved prefix, lookalike key with SQL wildcard characters replaced, exact ranks, tagged result and confirmed cached execution."
+  admission: "Independent logical sources, one family and one leaf from the approved 2026-12-18 allowance."
+  nearest_overlap: "Metadata-only filtering and cache equivalence do not rule out post-limit starvation or treating reserved keys as LIKE patterns."
+  historical_evidence: []
+  mutation_evidence:
+  - "Make the directory test admit every key before retrieval cuts."
+  tier: changed
+  duration_seconds: 0.18
   flake_rate: 0.0
   replacement_lineage: []

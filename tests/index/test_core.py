@@ -14,6 +14,7 @@ import queue
 import sqlite3
 import time
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -30,9 +31,11 @@ from palace.index.core import (
     _insert_fts_chunk,
     _stored_path,
     commit_plan,
+    compact_index,
     delete_path,
     index_one,
     plan_one,
+    plan_text_source,
 )
 from palace.index.embedder_config import resolve_identity
 from palace.index.enrich import scored_text
@@ -1617,6 +1620,155 @@ def test_statement_delete_and_transactional_delete_drop_the_same_rows(tmp_path: 
             _assert_transaction_failure_preserves_primary_error(
                 store, watch, operation, failure_mode
             )
+
+
+def _publish_text(conn: sqlite3.Connection, key: str, text: str, value: float) -> FilePlan:
+    plan = plan_text_source(watch_root=_store_of(conn) / "records", path=key, text=text)
+    commit_plan(
+        conn=conn,
+        plan=plan,
+        embeddings=[[value] * EMBED_DIM for _ in plan.rows],
+        identity=resolve_identity(_store_of(conn)),
+        log=_noop_log,
+    )
+    return plan
+
+
+def test_logical_text_replacement_is_atomic_and_keyed(tmp_store: Path) -> None:
+    from dataclasses import replace
+
+    from palace.prepared import _collect_hit_evidence
+
+    with closing(_open(tmp_store)) as db:
+        identity = resolve_identity(tmp_store)
+        with pytest.raises(PalaceIndexError, match="absolute"):
+            plan_text_source(watch_root=Path("records"), path="items/a", text="unstable")
+        for path, invalid in [
+            ("a/../b", "hello"),
+            ("a", "  "),
+            ("a", "before\0after"),
+            ("a", "\ud800"),
+        ]:
+            with pytest.raises(PalaceIndexError):
+                plan_text_source(watch_root=tmp_store / "records", path=path, text=invalid)
+        a = _publish_text(db, "items/a", "equal body", 1.0)
+        b = _publish_text(db, "items/b", "equal body", 2.0)
+        assert a.chunk_ids != b.chunk_ids
+        long_text = "猫 and lantern\n" * 600
+        change = plan_text_source(watch_root=tmp_store / "records", path="items/a", text=long_text)
+        vectors = [[0.25] * EMBED_DIM for _ in change.rows]
+        with pytest.raises(PalaceIndexError, match="planned rows"):
+            commit_plan(
+                conn=db, plan=change, embeddings=vectors[:-1], identity=identity, log=_noop_log
+            )
+        with pytest.raises(PalaceIndexError):
+            commit_plan(
+                conn=db,
+                plan=change,
+                embeddings=vectors,
+                identity=replace(identity, dim=EMBED_DIM + 1),
+                log=_noop_log,
+            )
+        db.execute(
+            "CREATE TEMP TRIGGER reject_second BEFORE INSERT ON chunks "
+            "WHEN new.window_index=1 BEGIN SELECT RAISE(ABORT,'second part'); END"
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="second part"):
+            commit_plan(conn=db, plan=change, embeddings=vectors, identity=identity, log=_noop_log)
+        assert set(db.execute("SELECT chunk_id FROM chunks")) == {
+            (a.chunk_ids[0],),
+            (b.chunk_ids[0],),
+        }
+        db.execute("DROP TRIGGER reject_second")
+        commit_plan(conn=db, plan=change, embeddings=vectors, identity=identity, log=_noop_log)
+    with closing(_open(tmp_store)) as db:
+        evidence = _collect_hit_evidence(
+            db,
+            store=tmp_store,
+            identity=identity,
+            remote=False,
+            chunk_ids=(*change.chunk_ids, *b.chunk_ids, *a.chunk_ids),
+        )
+        assert evidence[a.chunk_ids[0]].status == "missing-local-row"
+        assert evidence[b.chunk_ids[0]].body == "equal body"
+        assert len(change.rows) > 1 and all(
+            evidence[row.chunk_id].body == row.body and evidence[row.chunk_id].window_index == i
+            for i, row in enumerate(change.rows)
+        )
+        delete_path(conn=db, watch_root=str(tmp_store / "records"), path_str="items/a")
+        assert db.execute("SELECT path,body FROM chunks").fetchall() == [("items/b", "equal body")]
+
+
+def test_compaction_retries_busy_wal_and_preserves_feed_integrity(tmp_store: Path) -> None:
+    from palace.index.vector_feed import (
+        VectorFeedDiverged,
+        enable_vector_feed,
+        read_vector_feed_state,
+    )
+
+    path = prepare_chunks_db_path(tmp_store)
+    token = "withdrawncedarquartz"
+    raw = sqlite_vec.serialize_float32([0.375] * 16)
+    with closing(_open(tmp_store)) as db:
+        db.execute("PRAGMA busy_timeout=0")
+        prior = enable_vector_feed(db)
+        _publish_text(db, "items/a", token, 0.375)
+        keep = _publish_text(db, "items/b", "currentcobalt", 0.625)
+        with closing(sqlite3.connect(path, isolation_level=None)) as reader:
+            reader.execute("BEGIN")
+            assert reader.execute("SELECT body FROM chunks WHERE path='items/a'").fetchone() == (
+                token,
+            )
+            _publish_text(db, "items/a", "currentamber", 0.875)
+            with pytest.raises(PalaceIndexError, match="blocked"):
+                compact_index(conn=db)
+            assert reader.execute("SELECT body FROM chunks WHERE path='items/a'").fetchone() == (
+                token,
+            )
+        compact_index(conn=db)
+        state = read_vector_feed_state(db)
+        assert state is not None and state.epoch != prior.epoch and state.feed_entries == 0
+        assert db.execute("SELECT count(*) FROM chunks_vec_feed").fetchone() == (0,)
+    for candidate in path.parent.glob(path.name + "*"):
+        data = candidate.read_bytes()
+        assert token.encode() not in data and raw not in data
+    with closing(_open(tmp_store)) as db:
+        assert db.execute(
+            "SELECT embedding FROM chunks_vec WHERE chunk_id=?", keep.chunk_ids
+        ).fetchone() == (sqlite_vec.serialize_float32([0.625] * EMBED_DIM),)
+        assert db.execute(
+            "SELECT body FROM chunks_fts WHERE chunks_fts MATCH 'currentamber OR currentcobalt' "
+            "ORDER BY body"
+        ).fetchall() == [("currentamber",), ("currentcobalt",)]
+        db.execute("UPDATE chunks_vec_info SET value='unqualified' WHERE key='CREATE_VERSION'")
+        with pytest.raises(PalaceIndexError, match="qualified sqlite-vec"):
+            compact_index(conn=db)
+        db.execute("UPDATE chunks_vec_info SET value=vec_version() WHERE key='CREATE_VERSION'")
+        db.execute("UPDATE chunks_vec_feed_state SET chunk_inserts=chunk_inserts+1")
+        with pytest.raises(VectorFeedDiverged):
+            compact_index(conn=db)
+
+
+def test_compaction_reclaims_non_wal_without_switching_journal(tmp_store: Path) -> None:
+    path = prepare_chunks_db_path(tmp_store)
+    token = "erasedquartzterm"
+    with closing(_open(tmp_store)) as db:
+        db.execute("PRAGMA journal_mode=DELETE")
+        db.execute("PRAGMA secure_delete=OFF")
+        _publish_text(db, "items/a", token, 0.375)
+        _publish_text(db, "items/b", "persistent", 0.625)
+        assert token.encode() in path.read_bytes()
+        delete_path(conn=db, watch_root=str(tmp_store / "records"), path_str="items/a")
+        db.execute("BEGIN")
+        with pytest.raises(PalaceIndexError, match="idle"):
+            compact_index(conn=db)
+        db.execute("ROLLBACK")
+        compact_index(conn=db)
+        assert db.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+        assert db.execute("SELECT path,body FROM chunks").fetchall() == [("items/b", "persistent")]
+    data = path.read_bytes()
+    assert token.encode() not in data and sqlite_vec.serialize_float32([0.375] * 16) not in data
+    assert not Path(str(path) + "-journal").exists()
 
 
 def test_package_exports_match_core_surface() -> None:

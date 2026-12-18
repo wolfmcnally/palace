@@ -31,9 +31,11 @@ from palace.index.s3vectors import (
 )
 from palace.index.schema import assert_identity, assert_identity_readable, indexed_watch_roots
 from palace.prepared import (
+    CandidatePolicy,
     DistinctOutcome,
     DistinctResults,
     HitEvidence,
+    _candidate_filters,
     _changed_axis,
     _collect_hit_evidence,
     _seal,
@@ -479,6 +481,7 @@ def execute_prepared(
     reranker: Reranker | None = None,
     vector_cache: VectorCache | None = None,
     distinct: DistinctResults | None = None,
+    candidate_policy: CandidatePolicy | None = None,
 ) -> MultiStoreSearch:
     """Freshly admit each prepared store and search its current rows with prepared vectors.
 
@@ -502,6 +505,10 @@ def execute_prepared(
     After every snapshot and any vector-cache lease have closed, the caller's key walks
     that pool in order, keeping the first eligible hit per key until ``distinct.limit``
     are kept. Calls, candidates and inputs are the same as without it.
+
+    With ``candidate_policy``, prepare with evidence and local vectors. Only verified
+    hits the caller accepts can reach scoring or results. The caller coordinates
+    disclosures and rechecks currency when using the returned results.
     """
     if not isinstance(prepared, PreparedStoreSearch) or not hmac.compare_digest(
         prepared.seal, _seal(_unsealed(prepared))
@@ -519,7 +526,7 @@ def execute_prepared(
             raise IndexError(f"prepared store no longer resolves to the same directory: {root}")
     ranked_pool = distinct is not None
     if vector_cache is None:
-        result = _execute_prepared(prepared, reranker, None, ranked_pool)
+        result = _execute_prepared(prepared, reranker, None, ranked_pool, candidate_policy)
         return result if distinct is None else _distinct_search(result, distinct)
     bypass = [
         binding.store
@@ -531,7 +538,7 @@ def execute_prepared(
         )
     ]
     with vector_cache.lease(roots, bypass=bypass) as lease:
-        result = _execute_prepared(prepared, reranker, lease, ranked_pool)
+        result = _execute_prepared(prepared, reranker, lease, ranked_pool, candidate_policy)
         result = replace(result, vector_cache=lease.outcomes())
     # The key runs only after every snapshot and the lease have closed.
     return result if distinct is None else _distinct_search(result, distinct)
@@ -547,7 +554,9 @@ def _execute_prepared(
     reranker: Reranker | None,
     lease: VectorCacheLease | None,
     ranked_pool: bool = False,
+    candidate_policy: CandidatePolicy | None = None,
 ) -> MultiStoreSearch:
+    filters = _candidate_filters(candidate_policy, prepared.evidence, prepared.bindings)
     query, limit, rrf_k = prepared.query, prepared.limit, prepared.rrf_k
     roots = list(prepared.stores)
     # The ranked pool keeps every fused candidate; without it, the first ``limit``.
@@ -580,6 +589,7 @@ def _execute_prepared(
             )
             identities = admission.identities
 
+            checked: dict[tuple[str, str], HitEvidence] = {}
             union: dict[str, StoreHit] = {}
             candidates: dict[str, RerankCandidate] = {}
             for root, conn in admission.connections.items():
@@ -595,15 +605,29 @@ def _execute_prepared(
                     expander=expander,
                     hyde=prepared.hyde,
                     multi_query=prepared.multi_query,
+                    filters=filters,
                     vector_backend=admission.backends.get(root),
                     remote=remote,
                     vector_cache=lease.handle(root) if lease is not None else None,
                 )
+                if candidate_policy is not None:
+                    evidence = _collect_hit_evidence(
+                        conn,
+                        store=root,
+                        identity=identities[root],
+                        remote=False,
+                        chunk_ids=[hit.chunk_id for hit in hits],
+                    )
                 hydrated = _hydrate_candidates(conn, [hit.chunk_id for hit in hits], remote)
                 if len(hydrated) != len(hits):
                     raise IndexError(f"candidate hydration lost a chunk in store: {root}")
                 for rank, (hit, candidate) in enumerate(zip(hits, hydrated, strict=True), start=1):
                     item = StoreHit(root, replace(hit, rrf_score=1.0 / (rrf_k + rank)))
+                    if candidate_policy is not None:
+                        current = evidence[hit.chunk_id]
+                        if not candidate_policy._accepts(current):
+                            continue
+                        checked[item.origin_id] = current
                     key = json.dumps(item.origin_id, ensure_ascii=False, separators=(",", ":"))
                     union[key] = item
                     candidates[key] = replace(candidate, chunk_id=key)
@@ -614,6 +638,8 @@ def _execute_prepared(
                 # read transaction its retrieval used.
                 if not prepared.evidence:
                     return None
+                if candidate_policy is not None:
+                    return tuple(checked[item.origin_id] for item in hits)
                 wanted: dict[Path, list[str]] = {}
                 for item in hits:
                     wanted.setdefault(item.store, []).append(item.hit.chunk_id)

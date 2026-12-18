@@ -59,9 +59,11 @@ from palace.index.core import (
     FilePlan,
     IndexOutcome,
     commit_plan,
+    compact_index,
     delete_path,
     index_one,
     plan_one,
+    plan_text_source,
     with_embedding_inputs,
 )
 from palace.index.cursor import TailCursor, today_default
@@ -189,6 +191,7 @@ __all__ = [
     "cli_uninstall",
     "cloud_egress_path",
     "commit_plan",
+    "compact_index",
     "compute_chunk_id",
     "daemon_state_path",
     "delete_path",
@@ -201,6 +204,7 @@ __all__ = [
     "parse_markdown",
     "parse_text",
     "plan_one",
+    "plan_text_source",
     "process_change_event",
     "read_identity",
     "resolve_embedder",

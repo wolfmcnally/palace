@@ -30,7 +30,7 @@ from palace.index.enrich import scored_text
 from palace.index.representation import input_digest
 from palace.metadata import MetadataFilter
 from palace.multistore import prepare_store_search, search_stores
-from palace.prepared import HitEvidence, HitEvidenceStatus
+from palace.prepared import CandidatePolicy, DistinctResults, HitEvidence, HitEvidenceStatus
 from palace.rerank import RerankUnavailableError
 from palace.search import execute_prepared_search, prepare_search
 from palace.watch.config import WatchRootsConfig, default_config_path
@@ -198,6 +198,125 @@ def _tampering(stores: Sequence[Path], original: Callable[..., Any]) -> Callable
 
 def _without(result: Any) -> Any:
     return replace(result, evidence=None)
+
+
+class _Recorder(Scorer):
+    def __init__(self, status: str) -> None:
+        super().__init__(fail=status == "failed")
+        self.calls: list[tuple[str, ...]] = []
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        self.calls.append(tuple(texts))
+        return super().score(query, texts)
+
+
+def test_policy_protects_single_scoring_and_fallback(isolated: Path) -> None:
+    store = _built(isolated, "single")
+    seen: list[str | None] = []
+
+    def allow(item: HitEvidence) -> bool:
+        seen.append(item.path)
+        return item.path != "beta.md"
+
+    def interrupted(item: HitEvidence) -> bool:
+        raise RerankUnavailableError("check was interrupted")
+
+    # A third entry is unverifiable even if the application would allow it.
+    _write(store, ("UPDATE chunks SET body_hash=? WHERE path=?", ("0" * 64, "gamma.md")))
+    for status in ("applied", "disabled", "failed"):
+        scorer = _Recorder(status)
+        enabled = status != "disabled"
+        prepared = prepare_search(
+            query="lantern",
+            store=store,
+            limit=3,
+            pool=10,
+            rerank_in=3,
+            rerank_enabled=enabled,
+            injected_reranker=enabled,
+            evidence=True,
+            strict=False,
+            embedder=FakeEmbedder(),
+        )
+        seen.clear()
+        result = execute_prepared_search(
+            prepared,
+            reranker=scorer if enabled else None,
+            candidate_policy=CandidatePolicy(allow),
+        )
+        assert result.status == status and set(seen) == {"alpha.md", "beta.md"}
+        assert result.evidence and [item.path for item in result.evidence] == ["alpha.md"]
+        assert [hit.chunk_id for hit in result.hits] == [result.evidence[0].chunk_id]
+        if enabled:
+            (batch,) = scorer.calls
+            (sent,) = batch
+            assert "dusk" in sent and "meadow" not in sent and "kettle" not in sent
+        scorer.calls.clear()
+        empty = execute_prepared_search(
+            prepared,
+            reranker=scorer if enabled else None,
+            candidate_policy=CandidatePolicy(lambda _: False),
+        )
+        assert empty.status == ("applied" if enabled else "disabled")
+        assert not empty.hits and empty.evidence == ()
+        with pytest.raises(RerankUnavailableError, match="check was interrupted"):
+            execute_prepared_search(
+                prepared,
+                reranker=scorer if enabled else None,
+                candidate_policy=CandidatePolicy(interrupted),
+            )
+        assert not scorer.calls
+    plain = prepare_search(
+        query="lantern", store=store, rerank_enabled=False, embedder=FakeEmbedder()
+    )
+    with pytest.raises(SearchError, match="evidence"):
+        execute_prepared_search(plain, candidate_policy=CandidatePolicy(allow))
+
+
+def test_policy_scopes_equal_ids_before_combined_scoring(isolated: Path) -> None:
+    first = _built(isolated, "first")
+    second = shutil.copytree(first, isolated / "second")
+    expected = {(first.resolve(), "alpha.md"), (second.resolve(), "beta.md")}
+    policy = CandidatePolicy(lambda item: (item.store, item.path) in expected)
+    for status in ("applied", "disabled", "failed"):
+        scorer = _Recorder(status)
+        enabled = status != "disabled"
+        prepared = prepare_store_search(
+            query="lantern",
+            stores=[first, second],
+            limit=4,
+            pool=10,
+            rerank_in=3,
+            rerank_enabled=enabled,
+            injected_reranker=enabled,
+            evidence=True,
+            strict=False,
+            embedders={resolve_identity(first): FakeEmbedder()},
+        )
+        result = multistore_module.execute_prepared(
+            prepared,
+            reranker=scorer if enabled else None,
+            candidate_policy=policy,
+            distinct=DistinctResults(key=lambda hit, _: str(hit.store), limit=2),
+        )
+        assert result.status == status and result.distinct and result.distinct.pool == 2
+        assert result.evidence and {(e.store, e.path) for e in result.evidence} == expected
+        assert [(h.store, h.hit.chunk_id) for h in result.hits] == [
+            (e.store, e.chunk_id) for e in result.evidence
+        ]
+        if enabled:
+            (batch,) = scorer.calls
+            assert len(batch) == 2 and sum("dusk" in s for s in batch) == 1
+            assert sum("meadow" in s for s in batch) == 1 and all("kettle" not in s for s in batch)
+        else:
+            assert not scorer.calls
+        scorer.calls.clear()
+        empty = multistore_module.execute_prepared(
+            prepared,
+            reranker=scorer if enabled else None,
+            candidate_policy=CandidatePolicy(lambda _: False),
+        )
+        assert empty.hits == [] and empty.evidence == () and not scorer.calls
 
 
 @pytest.mark.parametrize("seam", ["single-plain", "single-reranked", "multi-store"])

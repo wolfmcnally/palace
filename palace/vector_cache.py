@@ -70,9 +70,13 @@ from palace.index.config import (
     chunks_db_path,
 )
 from palace.index.s3vectors import VectorMatch
-from palace.index.schema import declared_vector_dim
+from palace.index.schema import (
+    QUALIFIED_SQLITE_VEC_VERSION,
+    _vector_layout_matches,
+    declared_vector_dim,
+)
 from palace.index.vector_feed import FEED_TABLE, VectorFeedState, read_vector_feed_state
-from palace.metadata import MetadataFilter, matching_chunks
+from palace.metadata import _ChunkFilters, matching_chunks
 from palace.search import SQLITE_VEC_MAX_K, _admit_store, _open_chunks_db_ro
 
 __all__ = [
@@ -85,9 +89,6 @@ __all__ = [
     "VectorCacheUnavailable",
     "process_peak_rss_bytes",
 ]
-
-QUALIFIED_SQLITE_VEC_VERSION = "v0.1.9"
-"""The sqlite-vec release whose storage layout the fast loader was written and tested for."""
 
 OnUnavailable = Literal["refuse", "fallback"]
 UnavailableReason = Literal["feed-disabled", "budget", "queue-full", "snapshot"]
@@ -392,7 +393,7 @@ class _StoreHandle:
         conn: sqlite3.Connection,
         embedding: Sequence[float],
         pool: int,
-        filters: Sequence[MetadataFilter],
+        filters: _ChunkFilters,
     ) -> list[VectorMatch] | None:
         """Serve one vector leg, or return ``None`` for the released SQL to answer it."""
         if self.bypassed:
@@ -513,7 +514,7 @@ class _StoreHandle:
         conn: sqlite3.Connection,
         query: np.ndarray,
         pool: int,
-        filters: Sequence[MetadataFilter],
+        filters: _ChunkFilters,
     ) -> list[VectorMatch] | str:
         acc, view, seq = self.acc, self.view, self.snapshot_seq
         assert acc is not None and view is not None and seq is not None
@@ -1547,11 +1548,4 @@ class VectorCache:
 
 
 def _fast_qualified(conn: sqlite3.Connection) -> bool:
-    version = conn.execute("SELECT vec_version()").fetchone()[0]
-    if version != QUALIFIED_SQLITE_VEC_VERSION:
-        return False
-    try:
-        info = dict(conn.execute("SELECT key, value FROM chunks_vec_info").fetchall())
-    except sqlite3.Error:
-        return False
-    return info.get("CREATE_VERSION") == QUALIFIED_SQLITE_VEC_VERSION
+    return _vector_layout_matches(conn, QUALIFIED_SQLITE_VEC_VERSION)

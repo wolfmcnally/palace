@@ -17,6 +17,10 @@ occurrences:
   ref: 'distinct-source-results: after updating two count pins in tests/test_test_governance.py,
     the reset-ratio test''s independent current-count pin still held the old counts;
     the focused governance run caught it before the full gate'
+- date: '2026-12-18'
+  ref: logical-source-lifecycle first acceptance run exposed three old inventory counts
+    in two tests after six approved additions. The independent reset and pytest totals
+    both need a focused run.
 ---
 
 As of 2026-11-11, Phase 30 changed the exact pytest command line that `bin/test` emits. It updated the call-list oracles in tests/test_check.py, which the plan named, but tests/test_toolchain_entrypoints.py asserts the same uv call list independently. Focused checks ran only the named files, so the stale oracles surfaced first in the full gate, which cost one failed acceptance attempt, a direct fix and a full rerun.

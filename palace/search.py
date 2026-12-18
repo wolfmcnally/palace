@@ -100,15 +100,18 @@ from palace.index.schema import assert_identity, assert_identity_readable, index
 from palace.metadata import (
     MetadataError,
     MetadataFilter,
+    _ChunkFilters,
     matching_chunks,
     metadata_generation,
     normalize_filters,
     parse_filters,
 )
 from palace.prepared import (
+    CandidatePolicy,
     DistinctOutcome,
     DistinctResults,
     HitEvidence,
+    _candidate_filters,
     _changed_axis,
     _collect_hit_evidence,
     _seal,
@@ -149,6 +152,7 @@ __all__ = [
     "DEFAULT_LIMIT",
     "DEFAULT_POOL",
     "RRF_K",
+    "CandidatePolicy",
     "DistinctOutcome",
     "DistinctResults",
     "ExpandResult",
@@ -672,6 +676,7 @@ def _execute_retrieval(
     prepared: PreparedSearch,
     vector_cache: _StoreHandle | None = None,
     hold: ExitStack | None = None,
+    candidate_policy: CandidatePolicy | None = None,
 ) -> tuple[list[SearchHit], list[RerankCandidate], dict[str, HitEvidence] | None]:
     """Freshly admit the prepared store and retrieve its current rows, never embedding.
 
@@ -680,6 +685,9 @@ def _execute_retrieval(
     returned hits, or for every fused id on the reranked route. With ``hold`` the
     admitted snapshot stays open on that stack, past the return, instead of closing here.
     """
+    filters = _candidate_filters(
+        candidate_policy, prepared.evidence, (prepared.binding,), prepared.filters
+    )
     store = prepared.store
     present = chunks_db_path(store).is_file()
     if prepared.absent:
@@ -723,7 +731,7 @@ def _execute_retrieval(
                 pool=prepared.pool,
                 rrf_k=prepared.rrf_k,
                 embedder=served,
-                filters=prepared.filters,
+                filters=filters,
                 vector_backend=backend,
                 vector_cache=vector_cache,
             )
@@ -737,7 +745,7 @@ def _execute_retrieval(
                 rrf_k=prepared.rrf_k,
                 embedder=served,
                 expander=expansion,
-                filters=prepared.filters,
+                filters=filters,
                 hyde=prepared.hyde,
                 multi_query=prepared.multi_query,
                 vector_backend=backend,
@@ -757,6 +765,12 @@ def _execute_retrieval(
                 remote=backend is not None,
                 chunk_ids=[hit.chunk_id for hit in hits],
             )
+            if candidate_policy is not None:
+                allowed = {
+                    key for key, item in collected.items() if candidate_policy._accepts(item)
+                }
+                hits = [hit for hit in hits if hit.chunk_id in allowed]
+                candidates = [item for item in candidates if item.chunk_id in allowed]
     return hits, candidates, collected
 
 
@@ -766,6 +780,7 @@ def execute_prepared_search(
     reranker: Reranker | None = None,
     vector_cache: VectorCache | None = None,
     distinct: DistinctResults | None = None,
+    candidate_policy: CandidatePolicy | None = None,
 ) -> RerankedSearch:
     """Freshly admit the prepared store and search its current rows with prepared vectors.
 
@@ -790,6 +805,10 @@ def execute_prepared_search(
     walks that pool in order, keeping the first eligible hit per key until
     ``distinct.limit`` are kept. Hits and evidence are the kept ones and ``distinct``
     reports the walk. Calls, candidates and inputs are the same as without it.
+
+    With ``candidate_policy``, prepare with evidence and local vectors. Only verified
+    hits the caller accepts can reach scoring or results. The caller coordinates
+    disclosures and rechecks currency when using the returned results.
     """
     if not isinstance(prepared, PreparedSearch) or not hmac.compare_digest(
         prepared.seal, _seal(_unsealed_search(prepared))
@@ -803,7 +822,9 @@ def execute_prepared_search(
         raise IndexError("distinct must be a DistinctResults value or None")
     ranked_pool = distinct is not None
     if vector_cache is None:
-        result = _execute_prepared(prepared, reranker, None, ranked_pool=ranked_pool)
+        result = _execute_prepared(
+            prepared, reranker, None, ranked_pool=ranked_pool, candidate_policy=candidate_policy
+        )
         return result if distinct is None else _distinct_search(result, distinct)
     backend = prepared.binding.vector_backend
     bypass = (
@@ -818,7 +839,12 @@ def execute_prepared_search(
         ExitStack() as hold,
     ):
         result = _execute_prepared(
-            prepared, reranker, lease.handle(prepared.store), hold, ranked_pool=ranked_pool
+            prepared,
+            reranker,
+            lease.handle(prepared.store),
+            hold,
+            ranked_pool=ranked_pool,
+            candidate_policy=candidate_policy,
         )
         result = replace(result, vector_cache=lease.outcomes())
     # The key runs only after the snapshot and the lease have closed.
@@ -837,12 +863,13 @@ def _execute_prepared(
     hold: ExitStack | None = None,
     *,
     ranked_pool: bool = False,
+    candidate_policy: CandidatePolicy | None = None,
 ) -> RerankedSearch:
     configuration = prepared.binding.reranker
     selected_identity = configuration.identity if configuration is not None else None
     owned_reranker = reranker is None
     with _tracked_vector_usage() as usage:
-        fused, candidates, collected = _execute_retrieval(prepared, cache, hold)
+        fused, candidates, collected = _execute_retrieval(prepared, cache, hold, candidate_policy)
 
         def attested(hits: Sequence[SearchHit]) -> tuple[HitEvidence, ...] | None:
             if collected is None:
@@ -1275,9 +1302,7 @@ def _validated_metadata_filters(filters: Sequence[MetadataFilter]) -> tuple[Meta
         raise IndexError(str(exc)) from exc
 
 
-def _metadata_constraint(
-    filters: Sequence[MetadataFilter], column: str
-) -> tuple[str, tuple[str, ...]]:
+def _metadata_constraint(filters: _ChunkFilters, column: str) -> tuple[str, tuple[str, ...]]:
     if not filters:
         return "", ()
     sql, parameters = matching_chunks(filters)
@@ -1294,7 +1319,7 @@ def _search_conn(
     rrf_k: int,
     embedder: Embedder | None,
     vector_query: str | None = None,
-    filters: Sequence[MetadataFilter] = (),
+    filters: _ChunkFilters = (),
     vector_backend: S3VectorsBackend | None = None,
     remote: dict[str, VectorMatch] | None = None,
     vector_cache: _StoreHandle | None = None,
@@ -1368,7 +1393,7 @@ def _bm25_search(
     conn: sqlite3.Connection,
     query: str,
     pool: int,
-    filters: Sequence[MetadataFilter] = (),
+    filters: _ChunkFilters = (),
 ) -> list[tuple[str, str, float]]:
     """Return ``(chunk_id, snippet, bm25_score)`` for the top ``pool`` BM25 hits.
 
@@ -1408,7 +1433,7 @@ def _vector_search(
     embedder: Embedder | None,
     *,
     embed_text: str | None = None,
-    filters: Sequence[MetadataFilter] = (),
+    filters: _ChunkFilters = (),
     vector_backend: S3VectorsBackend | None = None,
     vector_cache: _StoreHandle | None = None,
 ) -> list[VectorMatch]:
@@ -1499,7 +1524,7 @@ def _fuse_variants(
     expander: QueryExpander | None,
     hyde: bool,
     multi_query: int | None,
-    filters: Sequence[MetadataFilter] = (),
+    filters: _ChunkFilters = (),
     vector_backend: S3VectorsBackend | None = None,
     remote: dict[str, VectorMatch] | None = None,
     vector_cache: _StoreHandle | None = None,

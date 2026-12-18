@@ -26,17 +26,25 @@ from typing import Any, Literal
 from palace.index._errors import IndexError
 from palace.index.config import EmbeddingIdentity
 from palace.index.embedder_config import EmbedderConfig
-from palace.index.file_vectors import committed_input_digest
+from palace.index.file_vectors import _validate_file_vector_path, committed_input_digest
 from palace.index.representation import input_digest, parse_representation
 from palace.index.s3vectors import (
     BACKEND_S3VECTORS,
+    BACKEND_SQLITE_VEC,
     PublishedIndex,
     S3VectorsBackend,
     VectorBackendConfig,
 )
+from palace.metadata import MetadataFilter, _ChunkFilters, _ChunkScope
 from palace.rerank_config import RerankConfig
 
-__all__ = ["DistinctOutcome", "DistinctResults", "HitEvidence", "HitEvidenceStatus"]
+__all__ = [
+    "CandidatePolicy",
+    "DistinctOutcome",
+    "DistinctResults",
+    "HitEvidence",
+    "HitEvidenceStatus",
+]
 
 # Drawn at import: a prepared value verifies in this process and in forked children
 # that inherit the key, never in a spawned or separate process.
@@ -117,6 +125,52 @@ class HitEvidence:
     body_hash: str | None = None
     input_sha256: str | None = None
     vector_f32: bytes | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CandidatePolicy:
+    """Caller authorization for one local execution prepared with evidence.
+
+    Only verified candidates for which allow returns True may be scored or
+    returned. The callback runs on the search thread with a snapshot open.
+    An optional relative directory is excluded before the retrieval limits.
+    """
+
+    allow: Callable[[HitEvidence], bool]
+    exclude_directory: str | None = None
+
+    def __post_init__(self) -> None:
+        if not callable(self.allow):
+            raise IndexError("candidate policy requires an allow callback")
+        if self.exclude_directory is not None:
+            _validate_file_vector_path(self.exclude_directory)
+            try:
+                self.exclude_directory.encode("utf-8")
+            except UnicodeEncodeError as error:
+                raise IndexError("excluded directory must be valid UTF-8") from error
+
+    def _accepts(self, item: HitEvidence) -> bool:
+        return item.status == "verified" and self.allow(item) is True
+
+
+def _candidate_filters(
+    policy: CandidatePolicy | None,
+    evidence: bool,
+    bindings: Sequence[_StoreBinding],
+    filters: Sequence[MetadataFilter] = (),
+) -> _ChunkFilters:
+    if policy is None:
+        return filters
+    if not isinstance(policy, CandidatePolicy) or not evidence:
+        raise IndexError("candidate policy requires a prepared search with evidence")
+    if any(
+        binding.vector_backend is not None and binding.vector_backend.backend != BACKEND_SQLITE_VEC
+        for binding in bindings
+    ):
+        raise IndexError("candidate policy requires local vector retrieval")
+    if policy.exclude_directory is None:
+        return filters
+    return _ChunkScope(filters, policy.exclude_directory + "/")
 
 
 _EVIDENCE_ROW = (

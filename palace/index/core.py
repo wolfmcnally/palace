@@ -54,12 +54,14 @@ from palace.index.representation import (
     require_default_inputs,
 )
 from palace.index.schema import (
+    QUALIFIED_SQLITE_VEC_VERSION,
+    _vector_layout_matches,
     assert_identity,
     compute_chunk_id,
     declared_vector_dim,
     ensure_fts_rowid_map,
 )
-from palace.index.text import looks_binary, parse_text
+from palace.index.text import TextChunk, chunk_text_body, looks_binary, parse_text
 from palace.reindex.config import ChangeKind
 from palace.writer_lock import WRITER_LOCK_TIMEOUT_SECONDS, writer_lock
 
@@ -67,9 +69,11 @@ __all__ = [
     "FilePlan",
     "IndexOutcome",
     "commit_plan",
+    "compact_index",
     "delete_path",
     "index_one",
     "plan_one",
+    "plan_text_source",
     "with_embedding_inputs",
 ]
 
@@ -772,10 +776,64 @@ def _plan_text(
             reason="empty-body",
             full_delete=full,
         )
-    diff = _diff_sections(
-        new_sections=chunks,
-        prior_sections_json=None if full or prior is None else prior[1],
+    return _assemble_text_plan(
+        chunks=chunks,
+        stored=stored,
+        rel=rel,
+        watch_root=watch_root,
+        full=full,
+        file_hash=file_hash,
+        prior_sections=None if full or prior is None else prior[1],
+        prior_signature=prior_signature,
     )
+
+
+def plan_text_source(*, watch_root: Path, path: str, text: str) -> FilePlan:
+    """Plan one complete caller-owned text projection, without reading a file.
+
+    Reserve an absolute watch root for application use, outside file reconciliation.
+    Use a stable disclosable key. Recheck the source version under the writer
+    lock before commit_plan. To retire a projection use delete_path explicitly.
+    """
+    _validate_file_vector_path(path)
+    if (
+        not isinstance(watch_root, Path)
+        or not watch_root.is_absolute()
+        or "\x00" in str(watch_root)
+    ):
+        raise IndexError("logical source requires an absolute watch root path")
+    if not isinstance(text, str) or not text.strip() or "\x00" in text:
+        raise IndexError("logical text must contain nonblank text and no NUL")
+    try:
+        path.encode("utf-8")
+        str(watch_root).encode("utf-8")
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    except UnicodeEncodeError as error:
+        raise IndexError("logical source must be valid UTF-8") from error
+    return _assemble_text_plan(
+        chunks=chunk_text_body(text),
+        stored=path,
+        rel=path,
+        watch_root=watch_root,
+        full=True,
+        file_hash=digest,
+        prior_sections=None,
+        prior_signature=None,
+    )
+
+
+def _assemble_text_plan(
+    *,
+    chunks: tuple[TextChunk, ...],
+    stored: str,
+    rel: str,
+    watch_root: Path,
+    full: bool,
+    file_hash: str,
+    prior_sections: str | None,
+    prior_signature: str | None,
+) -> FilePlan:
+    diff = _diff_sections(new_sections=chunks, prior_sections_json=prior_sections)
     to_embed = (*diff.new, *diff.changed)
     chunk_ids = tuple(_standard_chunk_id(watch_root, stored, section) for section in to_embed)
     rows = tuple(
@@ -1269,6 +1327,44 @@ def delete_path(*, conn: sqlite3.Connection, watch_root: str, path_str: str) -> 
                 error.add_note(f"Rollback failed: {rollback_error}")
         raise
     return IndexOutcome(kind="deleted", removed=removed)
+
+
+def compact_index(*, conn: sqlite3.Connection) -> None:
+    """Reclaim retired projections after a batch, under exclusive caller custody.
+
+    Close readers and discard cached copies first. A failed checkpoint or
+    VACUUM can follow a committed rebuild. Retry this operation before claiming
+    cleanup. Only the main derived database and its journal are in scope.
+    """
+    if conn.in_transaction:
+        raise IndexError("index compaction requires an idle connection")
+    mode = conn.execute("PRAGMA main.journal_mode").fetchone()[0]
+    if mode not in ("wal", "delete", "truncate", "memory"):
+        raise IndexError("unsupported journal mode for index compaction")
+
+    def checkpoint() -> None:
+        if conn.execute("PRAGMA main.wal_checkpoint(TRUNCATE)").fetchone()[0]:
+            raise IndexError("index compaction blocked by an active reader or writer")
+
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        # VACUUM cannot erase a retired slot within a surviving vec0 blob.
+        if not _vector_layout_matches(conn, QUALIFIED_SQLITE_VEC_VERSION):
+            raise IndexError("index compaction requires a qualified sqlite-vec layout")
+        feed = _vector_feed()
+        state = feed.read_vector_feed_state(conn)
+        if state is not None:
+            state.check()
+            feed.reset_vector_feed_lineage(conn)
+        conn.execute("INSERT INTO main.chunks_fts(chunks_fts) VALUES ('rebuild')")
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    checkpoint()
+    conn.execute("VACUUM main")
+    checkpoint()
 
 
 def _counts(kind: str, diff: _SectionDiff) -> IndexOutcome:

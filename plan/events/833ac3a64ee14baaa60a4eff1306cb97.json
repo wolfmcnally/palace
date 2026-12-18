@@ -1,0 +1,11 @@
+{
+  "claim": "folded:7a6b69b14e0c86e10c8cffbfa77b78c9bbe6fe1eee2bab63fe3211c16af915ed",
+  "from": "not-started",
+  "id": "833ac3a64ee14baaa60a4eff1306cb97",
+  "owner": "stable-maintainer",
+  "phase": "logical-source-lifecycle",
+  "previous": "a1d9dd18f92c49ca873fa9213bcd6bf4",
+  "reason": "The operator assigned this work and the coordinator confirmed the exclusive implementation window.",
+  "state": "in-progress",
+  "writer": "stable-maintainer"
+}
