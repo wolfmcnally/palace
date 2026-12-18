@@ -8,6 +8,7 @@ import sqlite3
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from typing import Any
 
 import httpx
@@ -16,8 +17,9 @@ import pytest
 from palace.index._errors import IndexError as ProviderError
 from palace.index.build import build
 from palace.index.config import EMBED_DIM, chunks_db_path
-from palace.index.egress import EmbeddingUsage, usage_scope
+from palace.index.egress import EmbeddingUsage, append_record, usage_scope
 from palace.index.embedder_config import EmbedderConfig, save_embedder_config
+from palace.index.pacing import call_scope
 from palace.multistore import execute_prepared, prepare_store_search, search_stores
 from palace.private_demo import ENV, NAME, TOKEN, FixtureServer
 from palace.private_inference import EndpointEmbedder, EndpointReranker
@@ -35,14 +37,8 @@ def _records(store: Path) -> list[dict[str, Any]]:
     ]
 
 
-def test_private_provider_configuration_adapter_and_audit_refuse(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    secret = "private-provider-test-credential"
-    text = "corpus-text-must-not-be-logged"
-    monkeypatch.setenv(ENV, secret)
-    store = tmp_path / "store"
-    config = EndpointConfig(
+def _fixture_config() -> EndpointConfig:
+    return EndpointConfig(
         name=NAME,
         url="https://fixture.invalid/inference",
         credential_env=ENV,
@@ -53,6 +49,51 @@ def test_private_provider_configuration_adapter_and_audit_refuse(
         max_attempts=2,
         timeout_seconds=0.1,
     )
+
+
+def test_private_clients_stop_sending_after_cancellation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ENV, TOKEN)
+    sent: list[str] = []
+    cancelled = Event()
+
+    def unavailable(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content)["operation"])
+        cancelled.set()
+        return httpx.Response(503)
+
+    for adapter in (EndpointEmbedder, EndpointReranker):
+        client = adapter(
+            store=tmp_path,
+            config=_fixture_config(),
+            model="fixture-model",
+            dim=3,
+            transport=httpx.MockTransport(unavailable),
+        )
+        cancelled.clear()
+        with (
+            closing(client),
+            call_scope(cancelled=cancelled.is_set),
+            pytest.raises(ProviderError, match="cancelled"),
+        ):
+            if isinstance(client, EndpointEmbedder):
+                client.embed(["withdrawn"])
+            else:
+                client.score("query", ["withdrawn"])
+
+    assert sent == ["embedding", "reranking"]
+    assert [row["attempt"] for row in _records(tmp_path)] == [1, 1, 1, 1]
+
+
+def test_private_provider_configuration_adapter_and_audit_refuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret = "private-provider-test-credential"
+    text = "corpus-text-must-not-be-logged"
+    monkeypatch.setenv(ENV, secret)
+    store = tmp_path / "store"
+    config = _fixture_config()
     requests: list[httpx.Request] = []
     state: dict[str, Any] = {}
 
@@ -241,12 +282,10 @@ def test_private_provider_configuration_adapter_and_audit_refuse(
         replace(config, ca_bundle=str(bad_ca)).runtime()
     from palace import private_inference
 
-    real_append = private_inference.append_record
-
     def fail_terminal(*, store: Path, record: dict[str, Any]) -> None:
         if record["kind"].endswith("_response"):
             raise OSError(secret + text)
-        real_append(store=store, record=record)
+        append_record(store=store, record=record)
 
     with monkeypatch.context() as patch:
         patch.setattr(private_inference, "append_record", fail_terminal)

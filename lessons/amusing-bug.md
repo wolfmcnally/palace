@@ -21,6 +21,10 @@ occurrences:
   ref: logical-source-lifecycle first acceptance run exposed three old inventory counts
     in two tests after six approved additions. The independent reset and pytest totals
     both need a focused run.
+- date: '2026-12-18'
+  ref: Private adapter correction before 1.0.0. Proof validation passed but the changed-path
+    run found stale independent total and pytest counts in two inventory tests. Include
+    both inventory tests before every widened selection.
 ---
 
 As of 2026-11-11, Phase 30 changed the exact pytest command line that `bin/test` emits. It updated the call-list oracles in tests/test_check.py, which the plan named, but tests/test_toolchain_entrypoints.py asserts the same uv call list independently. Focused checks ran only the named files, so the stale oracles surfaced first in the full gate, which cost one failed acceptance attempt, a direct fix and a full rerun.

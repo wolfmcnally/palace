@@ -15,6 +15,7 @@ import httpx
 from palace.daemons.capture.ids import compute_record_id
 from palace.index._errors import IndexError
 from palace.index.egress import append_record, build_record, current_usage, egress_batch_slice
+from palace.index.pacing import WaitInterrupted, check_scope, scoped_wait
 from palace.provider_config import EndpointConfig, assert_private_boundary
 from palace.rerank import RerankUnavailableError
 
@@ -24,6 +25,15 @@ _EMBED_BATCH = 128
 
 class _Unavailable(IndexError):
     pass
+
+
+def _admit_attempt(delay: float = 0.0) -> None:
+    try:
+        if delay:
+            scoped_wait(delay)
+        check_scope()
+    except WaitInterrupted as stop:
+        raise IndexError(f"private inference stopped by {stop.reason}") from None
 
 
 class _Endpoint:
@@ -97,6 +107,7 @@ class _Endpoint:
             raise IndexError("private inference client is closed")
         request_id = str(uuid.uuid4())
         for attempt in range(1, self._config.max_attempts + 1):
+            _admit_attempt(0.25 * (attempt - 1))
             self._audit(
                 operation=operation,
                 stage="attempt",
@@ -111,7 +122,11 @@ class _Endpoint:
             data = bytearray()
             transport_failed = False
             received = False
+            sent = False
             try:
+                # The required audit write may block while authority changes.
+                _admit_attempt()
+                sent = True
                 with self._client.stream(
                     "POST", self._config.url, json=payload, headers=self._headers
                 ) as response:
@@ -129,7 +144,7 @@ class _Endpoint:
                 transport_failed = True
             finally:
                 usage = current_usage() if operation == "embedding" else None
-                if usage is not None:  # once per embedding attempt, before its response record
+                if sent and usage is not None:
                     usage.record(
                         ok=received and code is not None and 200 <= code < 300,
                         prompt_tokens=None,
@@ -146,7 +161,6 @@ class _Endpoint:
                 )
             if transport_failed or code == 429 or (code is not None and 500 <= code < 600):
                 if attempt < self._config.max_attempts:
-                    time.sleep(0.25 * attempt)
                     continue
                 raise _Unavailable(
                     "private inference endpoint is unavailable after bounded attempts"
